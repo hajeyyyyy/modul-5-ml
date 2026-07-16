@@ -1,0 +1,16 @@
+n8n_install/
+mamba_env/
+.mamba/
+venv/
+Mamba_env/
+env_ml5/
+.venv/
+__pycache__/
+*.pth
+*.pt
+*.tar.gz
+*.zip
+*.png
+data/
+outputs/
+.DS_Store

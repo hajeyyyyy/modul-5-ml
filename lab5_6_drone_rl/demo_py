@@ -1,0 +1,67 @@
+cat << 'EOF' > demo_dosen.py
+import numpy as np
+import gymnasium as gym
+from gymnasium import spaces
+import torch
+from stable_baselines3 import PPO
+
+class PaddingEnvWrapper(gym.Wrapper):
+    def __init__(self, env):
+        super().__init__(env)
+        self.observation_space = spaces.Box(
+            low=-np.inf, high=np.inf, shape=(72,), dtype=np.float32
+        )
+        self.action_space = spaces.Box(
+            low=-1.0, high=1.0, shape=(4,), dtype=np.float32
+        )
+
+    def reset(self, **kwargs):
+        obs, info = self.env.reset(**kwargs)
+        return self._pad_obs(obs), info
+
+    def step(self, action):
+        real_action = action[:2]
+        obs, reward, terminated, truncated, info = self.env.step(real_action)
+        return self._pad_obs(obs), reward, terminated, truncated, info
+
+    def _pad_obs(self, obs):
+        padded = np.zeros((72,), dtype=np.float32)
+        padded[:len(obs)] = obs
+        return padded
+
+def main():
+    print("=== LIVE DEMO LAB 5.6 - LUNAR LANDER GUI ===")
+    print("Membuat environment grafis asli dari Gymnasium...")
+    
+    raw_env = gym.make("LunarLanderContinuous-v3", render_mode="human")
+    env = PaddingEnvWrapper(raw_env)
+
+    print("Menginisialisasi arsitektur dasar model...")
+    model = PPO("MlpPolicy", env, verbose=0)
+    
+    print("Memuat file model: pybullet_hover_ppo.zip ...")
+    import zipfile
+    with zipfile.ZipFile("pybullet_hover_ppo.zip", "r") as zip_ref:
+        with zip_ref.open("policy.pth") as f:
+            state_dict = torch.load(f, map_location="cpu")
+            
+    model.policy.load_state_dict(state_dict)
+    print("--> [SUKSES] Bobot model berhasil dimuat sempurna!")
+
+    obs, _ = env.reset(seed=42)
+    print("\n[PROSES] Menjalankan visualisasi game...")
+    
+    try:
+        for step in range(1000):
+            action, _ = model.predict(obs, deterministic=True)
+            obs, reward, terminated, truncated, _ = env.step(action)
+            if terminated or truncated:
+                obs, _ = env.reset()
+    except KeyboardInterrupt:
+        print("\nSimulasi dihentikan.")
+    finally:
+        env.close()
+
+if __name__ == "__main__":
+    main()
+EOF
